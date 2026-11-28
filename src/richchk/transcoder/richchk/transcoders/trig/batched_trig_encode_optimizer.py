@@ -88,6 +88,7 @@ class BatchedTrigEncodeOptimizer:
         conds0 = t0.conditions
         acts0 = t0.actions
         players0 = t0.players
+        flags0 = t0.execution_flags
         n_conds = len(conds0)
         n_acts = len(acts0)
 
@@ -114,7 +115,7 @@ class BatchedTrigEncodeOptimizer:
             t = triggers[i_check]
             if len(t.conditions) != n_conds or len(t.actions) != n_acts:
                 return False
-            if t.players != players0:
+            if t.players != players0 or t.execution_flags != flags0:
                 return False
             for i in range(n_conds):
                 c = t.conditions[i]
@@ -215,7 +216,7 @@ class BatchedTrigEncodeOptimizer:
         for player_id in players0:
             player_flags[player_id.id] = 1
         buf = bytearray(pe_sz)
-        pack_into_pe(buf, 0, 0, *player_flags, 0)
+        pack_into_pe(buf, 0, flags0, *player_flags, 0)
         template[pe_base : pe_base + pe_sz] = buf
 
         fp_nz_pairs = tuple((i, b) for i, b in enumerate(template) if b)
@@ -544,7 +545,7 @@ class BatchedTrigEncodeOptimizer:
 
             # --- player execution ---
             pe_base = act_base + acts_sz
-            key = trigger.players
+            key = (trigger.players, trigger.execution_flags)
             pe_bytes = pe_cache.get(key)
             if pe_bytes is None:
                 pe = pe_execution_cache.get(key)
@@ -553,7 +554,7 @@ class BatchedTrigEncodeOptimizer:
                     for player_id in trigger.players:
                         player_flags[player_id.id] = 1
                     pe = DecodedPlayerExecution(
-                        _execution_flags=0,
+                        _execution_flags=trigger.execution_flags,
                         _player_flags=player_flags,
                         _current_action_index=0,
                     )

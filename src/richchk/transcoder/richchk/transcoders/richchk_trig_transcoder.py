@@ -101,7 +101,12 @@ class RichChkTrigTranscoder(
             decoded_trigger.actions, rich_chk_decode_context, trigger_index
         )
         players = self._decode_player_execution(decoded_trigger.player_execution)
-        return RichTrigger(_conditions=conditions, _actions=actions, _players=players)
+        return RichTrigger(
+            _conditions=conditions,
+            _actions=actions,
+            _players=players,
+            _execution_flags=decoded_trigger.player_execution.execution_flags,
+        )
 
     def _decode_conditions(
         self,
@@ -217,13 +222,6 @@ class RichChkTrigTranscoder(
         self, player_execution: DecodedPlayerExecution
     ) -> frozenset[PlayerId]:
         players: set[PlayerId] = set()
-        if player_execution.execution_flags != 0:
-            msg = (
-                f"Unexpected value for trigger execution flags. "
-                f"Expected 0 but got {player_execution.execution_flags}"
-            )
-            self.log.error(msg)
-            raise ValueError(msg)
         if player_execution.current_action_index != 0:
             msg = (
                 f"Unexpected value for trigger action index. "
@@ -258,7 +256,9 @@ class RichChkTrigTranscoder(
             rich_trigger.conditions, rich_chk_encode_context
         )
         actions = self._encode_actions(rich_trigger.actions, rich_chk_encode_context)
-        player_execution = self._encode_player_execution(rich_trigger.players)
+        player_execution = self._encode_player_execution(
+            rich_trigger.players, rich_trigger.execution_flags
+        )
         return DecodedTrigger(
             _conditions=conditions, _actions=actions, _player_execution=player_execution
         )
@@ -350,11 +350,15 @@ class RichChkTrigTranscoder(
         return self._EMPTY_ACTION
 
     def _encode_player_execution(
-        self, players: Union[set[PlayerId], frozenset[PlayerId]]
+        self,
+        players: Union[set[PlayerId], frozenset[PlayerId]],
+        execution_flags: int = 0,
     ) -> DecodedPlayerExecution:
         player_flags = [0] * 27
         for player_id in players:
             player_flags[player_id.id] = 1
         return DecodedPlayerExecution(
-            _execution_flags=0, _player_flags=player_flags, _current_action_index=0
+            _execution_flags=execution_flags,
+            _player_flags=player_flags,
+            _current_action_index=0,
         )

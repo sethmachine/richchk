@@ -148,11 +148,14 @@ class RichTrigger:
         following the 16 conditions, there are 64 actions. There will always be 64 of
         the following structure, even if some of them are unused.
     :param _players: the players for which the trigger executes
+    :param _execution_flags: the raw u32 trigger execution flags, written back
+        unchanged. Bit 2 is "Preserve trigger"; the other bits are runtime state.
     """
 
     _conditions: list[Union[RichTriggerCondition, DecodedTriggerCondition]]
     _actions: list[Union[RichTriggerAction, DecodedTriggerAction]]
     _players: frozenset[PlayerId]
+    _execution_flags: int
     _type_sig: tuple[Any, ...] = dataclasses.field(
         default=(), compare=False, repr=False, hash=False
     )
@@ -162,6 +165,7 @@ class RichTrigger:
         _conditions: list[Union[RichTriggerCondition, DecodedTriggerCondition]],
         _actions: list[Union[RichTriggerAction, DecodedTriggerAction]],
         _players: Union[set[PlayerId], frozenset[PlayerId]],
+        _execution_flags: int = 0,
     ) -> None:
         object.__setattr__(self, "_conditions", _conditions)
         object.__setattr__(self, "_actions", _actions)
@@ -170,6 +174,7 @@ class RichTrigger:
             "_players",
             _players if isinstance(_players, frozenset) else frozenset(_players),
         )
+        object.__setattr__(self, "_execution_flags", _execution_flags)
         object.__setattr__(
             self, "_type_sig", tuple(map(type, (*_conditions, *_actions)))
         )
@@ -202,3 +207,12 @@ class RichTrigger:
         structure.
         """
         return self._players
+
+    @property
+    def execution_flags(self) -> int:
+        """The raw u32 trigger execution flags.
+
+        Bit 2 is "Preserve trigger" and can replace the Preserve Trigger action.  The
+        remaining bits are runtime state that real maps sometimes contain.
+        """
+        return self._execution_flags
