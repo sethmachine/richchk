@@ -42,6 +42,13 @@ class DecodedStrxSection(DecodedChkSection, DecodedStringSection):
     # the encoding of the strings in this section.  It is not stored in the CHK so it
     # is detected (or given) when decoding, and is used again when encoding.
     _encoding: str = "utf-8"
+    # only when several encodings were requested: the index of each string that is not
+    # in the default encoding, and the encoding it was decoded with.  This is how each
+    # string is written back in its own encoding.
+    _string_encoding_overrides: dict[int, str] = dataclasses.field(default_factory=dict)
+    # the other encodings that were requested; a new string that the default encoding
+    # cannot represent is written in the first of these that can
+    _fallback_encodings: tuple[str, ...] = ()
 
     @classmethod
     def section_name(cls) -> ChkSectionName:
@@ -62,3 +69,11 @@ class DecodedStrxSection(DecodedChkSection, DecodedStringSection):
     @property
     def encoding(self) -> str:
         return self._encoding
+
+    @property
+    def string_encoding_overrides(self) -> dict[int, str]:
+        return self._string_encoding_overrides
+
+    @property
+    def fallback_encodings(self) -> tuple[str, ...]:
+        return self._fallback_encodings

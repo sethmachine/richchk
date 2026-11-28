@@ -68,13 +68,12 @@ def test_new_string_offsets_use_the_byte_length_in_the_encoding(
 
 
 @pytest.mark.parametrize("transcoder_cls,build,editor_cls", _CASES)
-def test_adding_a_string_the_encoding_cannot_represent_fails_to_encode(
+def test_adding_a_string_the_encoding_cannot_represent_fails_clearly_when_adding(
     transcoder_cls, build, editor_cls
 ):
     section = transcoder_cls().decode(build(_RAW_STRINGS), string_encoding="cp949")
-    new_section = _add(editor_cls(), ["\U0001f600"], section)
-    with pytest.raises(UnicodeEncodeError):
-        transcoder_cls().encode(new_section, include_header=False)
+    with pytest.raises(ValueError, match="cannot be written in the encoding"):
+        _add(editor_cls(), ["\U0001f600"], section)
 
 
 @pytest.mark.parametrize("transcoder_cls,build,editor_cls", _CASES)

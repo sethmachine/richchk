@@ -30,7 +30,7 @@ import logging
 import os
 import struct
 from io import BytesIO
-from typing import Any, Optional, Protocol, Union, cast
+from typing import Any, Protocol, Union, cast
 
 from ...model.chk.decoded_chk import DecodedChk
 from ...model.chk.decoded_chk_section import DecodedChkSection
@@ -38,7 +38,11 @@ from ...model.chk.unknown.decoded_unknown_section import DecodedUnknownSection
 from ...model.chk_section_name import ChkSectionName
 from ...transcoder.chk.chk_section_transcoder import ChkSectionTranscoder
 from ...transcoder.chk.chk_section_transcoder_factory import ChkSectionTranscoderFactory
-from ...transcoder.chk.strings_common import validate_string_encoding
+from ...transcoder.chk.strings_common import (
+    ResolvedStringEncoding,
+    StringEncodingRequest,
+    validate_string_encoding,
+)
 from ...util import logger
 
 _CHK_SECTION_NAME_NUM_BYTES: int = 4
@@ -56,7 +60,7 @@ class ChkIo:
         self.log: logging.Logger = logger.get_logger(ChkIo.__name__)
 
     def decode_chk_file(
-        self, chk_file_path: str, string_encoding: Optional[str] = None
+        self, chk_file_path: str, string_encoding: StringEncodingRequest = None
     ) -> DecodedChk:
         """Decode a CHK file.
 
@@ -71,7 +75,7 @@ class ChkIo:
             return self._decode_chk_byte_stream(f, encoding)
 
     def decode_chk_binary_data(
-        self, chk_binary_data: bytes, string_encoding: Optional[str] = None
+        self, chk_binary_data: bytes, string_encoding: StringEncodingRequest = None
     ) -> DecodedChk:
         """Decode CHK binary data.
 
@@ -119,7 +123,9 @@ class ChkIo:
         return b"".join(parts)
 
     def _decode_chk_byte_stream(
-        self, chk_byte_stream: _ByteStream, string_encoding: Optional[str] = None
+        self,
+        chk_byte_stream: _ByteStream,
+        string_encoding: ResolvedStringEncoding = None,
     ) -> DecodedChk:
         decoded_chk_sections: list[DecodedChkSection] = []
         maybe_chk_section_name_bytes = chk_byte_stream.read(_CHK_SECTION_NAME_NUM_BYTES)
@@ -164,7 +170,7 @@ class ChkIo:
         self,
         chk_section_name_bytes: bytes,
         chk_section_binary_data: bytes,
-        string_encoding: Optional[str] = None,
+        string_encoding: ResolvedStringEncoding = None,
     ) -> DecodedChkSection:
         display_name = DecodedUnknownSection.display_name(chk_section_name_bytes)
         chk_section_name = ChkSectionName.get_by_bytes(chk_section_name_bytes)
