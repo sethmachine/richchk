@@ -26,4 +26,6 @@ class DecodedStrxSectionGenerator:
             ],
             _strings=decoded_str_section.strings,
             _encoding=decoded_str_section.encoding,
+            _string_encoding_overrides=decoded_str_section.string_encoding_overrides,
+            _fallback_encodings=decoded_str_section.fallback_encodings,
         )

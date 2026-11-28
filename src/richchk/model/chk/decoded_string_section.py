@@ -18,3 +18,11 @@ class DecodedStringSection(Protocol):
     @property
     def encoding(self) -> str:
         raise NotImplementedError
+
+    @property
+    def string_encoding_overrides(self) -> dict[int, str]:
+        raise NotImplementedError
+
+    @property
+    def fallback_encodings(self) -> tuple[str, ...]:
+        raise NotImplementedError

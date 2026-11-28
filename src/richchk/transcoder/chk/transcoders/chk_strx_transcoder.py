@@ -2,16 +2,16 @@
 
 import struct
 from io import BytesIO
-from typing import Optional
 
 from ....model.chk.strx.decoded_strx_section import DecodedStrxSection
 from ....transcoder.chk.chk_section_transcoder import ChkSectionTranscoder
 from ....transcoder.chk.chk_section_transcoder_factory import _RegistrableTranscoder
 from ....transcoder.chk.strings_common import (
     _FALLBACK_MAP_STRING_ENCODING,
-    decode_string,
-    encode_string,
-    resolve_string_encoding,
+    ResolvedStringEncoding,
+    decode_strings,
+    encode_strings,
+    log_undecodable_strings,
 )
 from ....util import logger
 
@@ -27,12 +27,14 @@ class ChkStrxTranscoder(
     def decode(
         self,
         chk_section_binary_data: bytes,
-        string_encoding: Optional[str] = None,
+        string_encoding: ResolvedStringEncoding = None,
     ) -> DecodedStrxSection:
         """Decode the STRx section.
 
         :param string_encoding: the encoding of the strings. If None (or "auto"), it is
-            UTF-8 if every string is valid UTF-8, otherwise Windows-1252.
+            UTF-8 if every string is valid UTF-8, otherwise Windows-1252. If it is a
+            tuple, each string is decoded with the first of those encodings that accepts
+            it.
         """
         bytes_stream: BytesIO = BytesIO(chk_section_binary_data)
         num_strings: int = struct.unpack("I", bytes_stream.read(4))[0]
@@ -51,7 +53,9 @@ class ChkStrxTranscoder(
             else:
                 current_string.extend(char)
 
-        encoding = resolve_string_encoding(string_encoding, raw_strings)
+        decoded = decode_strings(raw_strings, string_encoding)
+        encoding = decoded.encoding
+        log_undecodable_strings(self._log, "STRx", decoded)
         if encoding == _FALLBACK_MAP_STRING_ENCODING and string_encoding in (
             None,
             "auto",
@@ -64,18 +68,18 @@ class ChkStrxTranscoder(
         return DecodedStrxSection(
             _number_of_strings=num_strings,
             _string_offsets=string_offsets,
-            _strings=[decode_string(s, encoding) for s in raw_strings],
+            _strings=decoded.strings,
             _encoding=encoding,
+            _string_encoding_overrides=decoded.overrides,
+            _fallback_encodings=decoded.fallback_encodings,
         )
 
     def _encode(self, decoded_chk_section: DecodedStrxSection) -> bytes:
         # Pre-calculate total size needed
         header_size = 4  # num_strings (2 bytes)
         offsets_size = decoded_chk_section.number_of_strings * 4  # 2 bytes per offset
-        strings_size = sum(
-            len(encode_string(s, decoded_chk_section.encoding)) + 1
-            for s in decoded_chk_section.strings
-        )  # +1 for null terminator
+        encoded_strings = encode_strings(decoded_chk_section)
+        strings_size = sum(len(s) + 1 for s in encoded_strings)  # +1 for null
         total_size = header_size + offsets_size + strings_size
 
         data = bytearray(total_size)
@@ -95,8 +99,7 @@ class ChkStrxTranscoder(
         offset += offsets_size
 
         # Write all strings with null terminators
-        for string_ in decoded_chk_section.strings:
-            encoded = encode_string(string_, decoded_chk_section.encoding)
+        for encoded in encoded_strings:
             data[offset : offset + len(encoded)] = encoded
             offset += len(encoded)
             data[offset] = 0  # null terminator

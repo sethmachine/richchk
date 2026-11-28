@@ -12,7 +12,11 @@ from ...model.chk.str.decoded_str_section import DecodedStrSection
 from ...model.chk.strx.decoded_strx_section import DecodedStrxSection
 from ...model.richchk.str.rich_str_lookup import RichStrLookup
 from ...model.richchk.str.rich_string import RichString
-from ...transcoder.chk.strings_common import _STRING_ENCODING, decode_string
+from ...transcoder.chk.strings_common import (
+    _STRING_ENCODING,
+    decode_string,
+    encode_string,
+)
 from ...transcoder.chk.transcoders.chk_str_transcoder import ChkStrTranscoder
 from ...transcoder.chk.transcoders.chk_strx_transcoder import ChkStrxTranscoder
 from ...util import logger
@@ -32,14 +36,22 @@ class RichStrLookupBuilder:
         idx = str_binary_data.index
         _RichString = RichString
         _encoding = decoded_string_section.encoding
+        # strings that were decoded with another encoding are found by their bytes
+        _encoding_by_raw_string = {
+            encode_string(decoded_string_section.strings[index], encoding): encoding
+            for index, encoding in decoded_string_section.string_encoding_overrides.items()
+        }
         for id_, offset in enumerate(decoded_string_section.strings_offsets):
             # string IDs are 1-indexed (0 denotes no string used)
             actual_string_id = id_ + 1
             rich_string = _offset_to_rich_string.get(offset)
             if rich_string is None:
                 end = idx(0, offset)
+                raw_string = str_binary_data[offset:end]
                 rich_string = _RichString(
-                    _value=decode_string(str_binary_data[offset:end], _encoding)
+                    _value=decode_string(
+                        raw_string, _encoding_by_raw_string.get(raw_string, _encoding)
+                    )
                 )
                 _offset_to_rich_string[offset] = rich_string
             string_by_id[actual_string_id] = rich_string

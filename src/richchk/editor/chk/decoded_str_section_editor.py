@@ -7,9 +7,11 @@ all other CHK sections.
 import logging
 from collections import OrderedDict
 
-from ...io.richchk.rich_str_lookup_builder import RichStrLookupBuilder
 from ...model.chk.str.decoded_str_section import DecodedStrSection
-from ...transcoder.chk.strings_common import encode_string
+from ...transcoder.chk.strings_common import (
+    choose_encoding_for_new_string,
+    encode_string,
+)
 from ...transcoder.chk.transcoders.chk_str_transcoder import ChkStrTranscoder
 from ...util import logger
 
@@ -66,50 +68,48 @@ class DecodedStrSectionEditor:
         # the start of the last string plus its length plus one for the null terminator
         # this assumes the offsets are sorted in increasing size, but this doesn't have to be true!
         highest_offset = None
-        highest_string = None
+        highest_length = None
+        new_overrides = dict(decoded_str_section.string_encoding_overrides)
+        next_index = len(decoded_str_section.strings)
         for string_to_add in unique_strings_to_add:
-            if highest_offset is None and highest_string is None:
+            encoding = choose_encoding_for_new_string(
+                string_to_add, decoded_str_section
+            )
+            if encoding != decoded_str_section.encoding:
+                new_overrides[next_index] = encoding
+            next_index += 1
+            if highest_offset is None or highest_length is None:
                 (
                     highest_offset,
-                    highest_string,
-                ) = self._find_initial_highest_offset_and_string(decoded_str_section)
+                    highest_length,
+                ) = self._find_initial_highest_offset_and_length(decoded_str_section)
                 new_offset = (
-                    (highest_offset + total_offset_increase)
-                    + len(encode_string(highest_string, decoded_str_section.encoding))
-                    + 1
+                    (highest_offset + total_offset_increase) + highest_length + 1
                 )
             else:
                 # if they are defined, we use the previous string offset we just added
-                # new_offset = string_offsets[-1] + len(strings_[-1]) + 1
                 # +1 is there to skip the null terminator
-                new_offset = (
-                    highest_offset
-                    + len(encode_string(highest_string, decoded_str_section.encoding))
-                    + 1
-                )
+                new_offset = highest_offset + highest_length + 1
             new_string_offsets.append(new_offset)
             # set up the next string being added, if any
             highest_offset = new_offset
-            highest_string = string_to_add
+            highest_length = len(encode_string(string_to_add, encoding))
         return DecodedStrSection(
             _number_of_strings=new_number_of_strings,
             _string_offsets=new_string_offsets,
             _strings=decoded_str_section.strings + list(unique_strings_to_add.keys()),
             _encoding=decoded_str_section.encoding,
+            _string_encoding_overrides=new_overrides,
+            _fallback_encodings=decoded_str_section.fallback_encodings,
         )
 
-    def _find_initial_highest_offset_and_string(
+    def _find_initial_highest_offset_and_length(
         self, decoded_str_section: DecodedStrSection
-    ) -> tuple[int, str]:
-        """Finds the initial highest offset and its corresponding string to determine
-        where to allocate a new string."""
+    ) -> tuple[int, int]:
+        """Finds the initial highest offset and the byte length of its string to
+        determine where to allocate a new string."""
         highest_offset = max(decoded_str_section.strings_offsets)
         str_binary_data = ChkStrTranscoder().encode(
             decoded_str_section, include_header=False
         )
-        string_for_highest_offset = RichStrLookupBuilder.get_rich_string_by_offset(
-            offset=highest_offset,
-            str_binary_data=str_binary_data,
-            encoding=decoded_str_section.encoding,
-        ).value
-        return highest_offset, string_for_highest_offset
+        return highest_offset, str_binary_data.index(0, highest_offset) - highest_offset

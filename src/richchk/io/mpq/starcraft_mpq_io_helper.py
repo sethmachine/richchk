@@ -2,6 +2,7 @@
 from typing import Optional
 
 from ...mpq.stormlib.stormlib_helper import StormLibHelper
+from ...transcoder.chk.strings_common import StringEncodingRequest
 from .starcraft_audio_files_io import StarCraftAudioFilesIo
 from .starcraft_audio_files_metadata_io import StarCraftAudioFilesMetadataIo
 from .starcraft_mpq_io import StarCraftMpqIo
@@ -11,14 +12,16 @@ class StarCraftMpqIoHelper:
     @staticmethod
     def create_mpq_io(
         path_to_stormlib_dll: Optional[str] = None,
-        string_encoding: Optional[str] = None,
+        string_encoding: StringEncodingRequest = None,
     ) -> StarCraftMpqIo:
         """Create a StarcraftMpqIo from a path to StormLib DLL.
 
         :param path_to_stormlib_dll: path to the DLL on the local machine. If not
             provided, will attempt to use an embedded DLL in RichChk.
         :param string_encoding: default encoding of the map text when reading maps, e.g.
-            "cp949" for a Korean map. If not provided, it is detected per map.
+            "cp949" for a Korean map, or a list like ["utf-8", "cp949"] to read each
+            string with the first encoding that accepts it. If not provided, it is
+            detected per map.
         :return:
         """
         return StarCraftMpqIo(
